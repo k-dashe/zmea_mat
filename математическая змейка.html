@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Математическая змейка — МШП</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+        html, body {
+            margin: 0; padding: 0;
+            width: 100%; height: 100%;
+            overflow: hidden;
+            background: #EAF8FF;
+            font-family: 'Nunito', 'Segoe UI', Roboto, sans-serif;
+        }
+        body {
+            display: flex; align-items: center; justify-content: center;
+            padding: 8px;
+            position: relative;
+        }
+        body::before {
+            content: '';
+            position: fixed; inset: 0;
+            background-image:
+                radial-gradient(circle at 20% 20%, rgba(0,138,251,0.06) 0, transparent 40%),
+                radial-gradient(circle at 80% 80%, rgba(25,203,213,0.06) 0, transparent 40%),
+                linear-gradient(0deg, transparent 24%, rgba(0,138,251,0.03) 25%, rgba(0,138,251,0.03) 26%, transparent 27%, transparent 74%, rgba(0,138,251,0.03) 75%, rgba(0,138,251,0.03) 76%, transparent 77%),
+                linear-gradient(90deg, transparent 24%, rgba(0,138,251,0.03) 25%, rgba(0,138,251,0.03) 26%, transparent 27%, transparent 74%, rgba(0,138,251,0.03) 75%, rgba(0,138,251,0.03) 76%, transparent 77%);
+            background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .game-wrapper {
+            position: relative;
+            z-index: 1;
+            background: #FFFFFF;
+            border-radius: 24px;
+            padding: 18px 24px 18px;
+            box-shadow: 0 8px 24px rgba(0,138,251,0.10), 0 1px 4px rgba(0,138,251,0.06);
+            border: 1px solid #DDF6FF;
+            display: flex;
+            flex-direction: column;
+            max-width: 98vw;
+            max-height: 98vh;
+        }
+
+        .top-bar {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 10px; padding: 0 4px;
+            flex-shrink: 0;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .lives { display: flex; gap: 6px; align-items: center; }
+        .heart-svg {
+            width: clamp(22px, 3.2vh, 32px);
+            height: clamp(22px, 3.2vh, 32px);
+            transition: 0.2s;
+        }
+        .heart-svg.lost { opacity: 0.25; filter: grayscale(1); }
+        .score-box {
+            background: #EAF8FF;
+            border-radius: 60px;
+            padding: 6px 16px;
+            color: #434343;
+            font-weight: 800;
+            font-size: clamp(0.9rem, 2.4vh, 1.25rem);
+            border: 1px solid #DDF6FF;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .score-box .score-label { color: #008AFB; font-size: 0.85em; font-weight: 700; }
+        .high-score {
+            background: #FFFFFF; color: #008AFB;
+            padding: 6px 14px; border-radius: 40px;
+            font-weight: 700; font-size: clamp(0.8rem, 2.1vh, 1rem);
+            border: 2px solid #DDF6FF;
+        }
+        .high-score span { color: #434343; }
+
+        .question-bar {
+            background: linear-gradient(135deg, #008AFB 0%, #19CBD5 100%);
+            border-radius: 16px;
+            padding: 12px 20px;
+            margin-bottom: 12px;
+            text-align: center;
+            flex-shrink: 0;
+            box-shadow: 0 4px 14px rgba(0,138,251,0.25);
+        }
+        .question-text {
+            color: #FFFFFF;
+            font-weight: 800;
+            font-size: clamp(1.2rem, 3.4vh, 1.8rem);
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+        }
+        .question-text .q-num {
+            display: inline-block;
+            background: rgba(255,255,255,0.22);
+            border-radius: 30px;
+            padding: 2px 12px;
+            font-size: 0.7em;
+            margin-right: 10px;
+            font-weight: 700;
+            vertical-align: middle;
+        }
+
+        canvas {
+            display: block;
+            background: #F5FCFF;
+            border-radius: 16px;
+            border: 2px solid #DDF6FF;
+            box-shadow: inset 0 2px 8px rgba(0,138,251,0.05);
+            outline: none;
+            image-rendering: crisp-edges;
+            cursor: crosshair;
+        }
+        canvas:focus { border-color: #008AFB; }
+
+        .status {
+            font-size: clamp(0.85rem, 2.1vh, 1.1rem);
+            color: #434343; font-weight: 700;
+            text-align: center;
+            margin-top: 8px;
+            min-height: 1.4em;
+            flex-shrink: 0;
+        }
+        .status.error { color: #E5484D; }
+        .status.success { color: #18BF88; }
+
+        .controls {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-top: 8px; padding: 0 4px;
+            flex-shrink: 0;
+            gap: 12px;
+        }
+        .restart-btn {
+            background: #008AFB;
+            border: none; color: #FFFFFF;
+            font-family: 'Nunito', sans-serif;
+            font-weight: 800;
+            font-size: clamp(0.85rem, 1.9vh, 1rem);
+            padding: 10px 24px;
+            border-radius: 14px;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
+            box-shadow: 0 4px 0 #0068BD, 0 6px 14px rgba(0,138,251,0.3);
+            white-space: nowrap;
+        }
+        .restart-btn:hover { background: #1B9BFF; }
+        .restart-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #0068BD, 0 4px 10px rgba(0,138,251,0.25); }
+        .restart-btn:focus-visible { outline: 3px solid #19CBD5; outline-offset: 2px; }
+
+        .hint {
+            color: #434343; opacity: 0.65;
+            font-size: clamp(0.7rem, 1.6vh, 0.85rem);
+            font-weight: 600;
+            display: flex; gap: 6px; flex-wrap: wrap;
+            align-items: center;
+        }
+        .hint kbd {
+            background: #EAF8FF;
+            padding: 2px 8px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-weight: 700;
+            color: #008AFB;
+            border: 1px solid #DDF6FF;
+            font-size: 0.9em;
+        }
+
+        /* ---------- Модальное окно результатов ---------- */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(67, 67, 67, 0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            padding: 16px;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.25s ease, visibility 0.25s ease;
+        }
+        .modal-overlay.visible {
+            opacity: 1;
+            visibility: visible;
+        }
+        .modal-card {
+            background: #FFFFFF;
+            border-radius: 24px;
+            border: 1px solid #DDF6FF;
+            box-shadow: 0 20px 50px rgba(0,138,251,0.25), 0 4px 12px rgba(0,0,0,0.08);
+            padding: 32px 28px 28px;
+            width: 100%;
+            max-width: 440px;
+            text-align: center;
+            transform: translateY(12px) scale(0.97);
+            transition: transform 0.25s ease;
+            position: relative;
+        }
+        .modal-overlay.visible .modal-card {
+            transform: translateY(0) scale(1);
+        }
+        .modal-title {
+            font-size: clamp(1.4rem, 3.6vh, 1.9rem);
+            font-weight: 800;
+            color: #434343;
+            margin: 0 0 4px;
+            line-height: 1.2;
+        }
+        .modal-subtitle {
+            font-size: clamp(0.9rem, 2.2vh, 1.05rem);
+            color: #434343;
+            opacity: 0.7;
+            font-weight: 600;
+            margin: 0 0 20px;
+        }
+        .result-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 22px;
+        }
+        .result-item {
+            background: #EAF8FF;
+            border-radius: 14px;
+            padding: 14px 10px;
+            border: 1px solid #DDF6FF;
+        }
+        .result-item .result-value {
+            font-size: clamp(1.3rem, 3.4vh, 1.7rem);
+            font-weight: 800;
+            color: #008AFB;
+            line-height: 1.1;
+        }
+        .result-item .result-label {
+            font-size: clamp(0.7rem, 1.7vh, 0.85rem);
+            color: #434343;
+            opacity: 0.7;
+            font-weight: 700;
+            margin-top: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .result-item.accent {
+            background: linear-gradient(135deg, #008AFB 0%, #19CBD5 100%);
+            border: none;
+        }
+        .result-item.accent .result-value,
+        .result-item.accent .result-label {
+            color: #FFFFFF;
+            opacity: 1;
+        }
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .modal-btn-primary {
+            background: #008AFB;
+            border: none; color: #FFFFFF;
+            font-family: 'Nunito', sans-serif;
+            font-weight: 800;
+            font-size: clamp(0.95rem, 2.2vh, 1.1rem);
+            padding: 12px 28px;
+            border-radius: 14px;
+            cursor: pointer;
+            transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
+            box-shadow: 0 4px 0 #0068BD, 0 6px 14px rgba(0,138,251,0.3);
+            flex: 1;
+            min-width: 180px;
+        }
+        .modal-btn-primary:hover { background: #1B9BFF; }
+        .modal-btn-primary:active { transform: translateY(3px); box-shadow: 0 1px 0 #0068BD, 0 4px 10px rgba(0,138,251,0.25); }
+        .modal-btn-primary:focus-visible { outline: 3px solid #19CBD5; outline-offset: 2px; }
+
+        @media (max-width: 600px) {
+            .hint { display: none; }
+            .game-wrapper { padding: 12px 14px; border-radius: 20px; }
+            .modal-card { padding: 24px 18px 22px; }
+        }
+    </style>
+</head>
+<body>
+<div class="game-wrapper" id="gameWrapper">
+    <div class="top-bar">
+        <div class="lives" id="livesDisplay" aria-label="Жизни">
+            <svg class="heart-svg" viewBox="0 0 24 24" fill="#FF8B3D"><path d="M12 21s-6.716-4.35-9.428-7.062C.86 12.226.5 10.835.5 9.5.5 6.462 2.962 4 6 4c1.74 0 3.41.81 4.5 2.09A5.99 5.99 0 0 1 15 4c3.038 0 5.5 2.462 5.5 5.5 0 1.335-.36 2.726-2.072 4.438C15.716 16.65 12 21 12 21z"/></svg>
+            <svg class="heart-svg" viewBox="0 0 24 24" fill="#FF8B3D"><path d="M12 21s-6.716-4.35-9.428-7.062C.86 12.226.5 10.835.5 9.5.5 6.462 2.962 4 6 4c1.74 0 3.41.81 4.5 2.09A5.99 5.99 0 0 1 15 4c3.038 0 5.5 2.462 5.5 5.5 0 1.335-.36 2.726-2.072 4.438C15.716 16.65 12 21 12 21z"/></svg>
+            <svg class="heart-svg" viewBox="0 0 24 24" fill="#FF8B3D"><path d="M12 21s-6.716-4.35-9.428-7.062C.86 12.226.5 10.835.5 9.5.5 6.462 2.962 4 6 4c1.74 0 3.41.81 4.5 2.09A5.99 5.99 0 0 1 15 4c3.038 0 5.5 2.462 5.5 5.5 0 1.335-.36 2.726-2.072 4.438C15.716 16.65 12 21 12 21z"/></svg>
+        </div>
+        <div class="score-box"><span class="score-label">Счёт</span><span id="scoreDisplay">0</span></div>
+        <div class="high-score">Рекорд: <span id="highScoreDisplay">0</span></div>
+    </div>
+
+    <div class="question-bar">
+        <div class="question-text" id="questionText">Загрузка...</div>
+    </div>
+
+    <canvas id="gameCanvas" tabindex="0" aria-label="Игровое поле змейки"></canvas>
+
+    <div class="status" id="statusMessage" aria-live="polite"></div>
+
+    <div class="controls">
+        <button class="restart-btn" id="restartButton">Заново</button>
+        <div class="hint">
+            <kbd>←↑↓→</kbd>
+            <kbd>WASD / ЦФЫВ</kbd>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно результатов -->
+<div class="modal-overlay" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="resultTitle" aria-describedby="resultSubtitle">
+    <div class="modal-card">
+        <h2 class="modal-title" id="resultTitle">Игра окончена</h2>
+        <p class="modal-subtitle" id="resultSubtitle">Жизни закончились. Вот твой результат:</p>
+        <div class="result-grid">
+            <div class="result-item accent">
+                <div class="result-value" id="resultScore">0</div>
+                <div class="result-label">Счёт</div>
+            </div>
+            <div class="result-item">
+                <div class="result-value" id="resultHighScore">0</div>
+                <div class="result-label">Рекорд</div>
+            </div>
+            <div class="result-item">
+                <div class="result-value" id="resultQuestion">0</div>
+                <div class="result-label">Вопрос</div>
+            </div>
+            <div class="result-item">
+                <div class="result-value" id="resultCorrect">0</div>
+                <div class="result-label">Верных</div>
+            </div>
+        </div>
+        <div class="modal-actions">
+            <button class="modal-btn-primary" id="modalRestartButton">Попробовать ещё раз</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // ---------- КОНСТАНТЫ ----------
+        const GRID_SIZE = 20;
+        const TICK_INTERVAL_MS = 150;
+        const MAX_LIVES = 3;
+
+        // ---------- DOM ----------
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const wrapper = document.getElementById('gameWrapper');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const highScoreDisplay = document.getElementById('highScoreDisplay');
+        const statusMessage = document.getElementById('statusMessage');
+        const restartButton = document.getElementById('restartButton');
+        const livesDisplay = document.getElementById('livesDisplay');
+        const questionText = document.getElementById('questionText');
+        const resultModal = document.getElementById('resultModal');
+        const modalRestartButton = document.getElementById('modalRestartButton');
+        const resultScore = document.getElementById('resultScore');
+        const resultHighScore = document.getElementById('resultHighScore');
+        const resultQuestion = document.getElementById('resultQuestion');
+        const resultCorrect = document.getElementById('resultCorrect');
+
+        // ---------- Состояние ----------
+        let snake = [];
+        let direction = 'right';
+        let nextDirection = 'right';
+        let score = 0;
+        let highScore = 0;
+        let lives = MAX_LIVES;
+        let gameActive = false;
+        let gameInterval = null;
+        let questionNumber = 0;
+        let currentQuestion = null;
+        let answerApples = [];
+        let correctAnswersCount = 0;
+        let lastFocusedElement = null;
+
+        // Загрузка рекорда
+        try {
+            const saved = localStorage.getItem('snakeHighScore');
+            if (saved) highScore = parseInt(saved, 10) || 0;
+        } catch(e) {}
+        highScoreDisplay.textContent = highScore;
+
+        // ---------- Генерация вопроса ----------
+        function generateQuestion() {
+            let a, b, op, correct;
+            const isAddition = Math.random() < 0.6;
+            if (isAddition) {
+                a = Math.floor(Math.random() * 10) + 1;
+                b = Math.floor(Math.random() * 10) + 1;
+                correct = a + b;
+                op = '+';
+            } else {
+                a = Math.floor(Math.random() * 10) + 3;
+                b = Math.floor(Math.random() * (a - 1)) + 1;
+                correct = a - b;
+                op = '−';
+            }
+            const text = `${a} ${op} ${b} = ?`;
+
+            let optionCount;
+            if (questionNumber <= 10) optionCount = 2;
+            else if (questionNumber <= 20) optionCount = 3;
+            else optionCount = 4;
+
+            const options = new Set();
+            options.add(correct);
+            let safety = 0;
+            while (options.size < optionCount && safety < 100) {
+                safety++;
+                let delta = Math.floor(Math.random() * 9) + 1;
+                if (Math.random() < 0.5) delta = -delta;
+                let wrong = correct + delta;
+                if (wrong < 0) wrong = correct + Math.abs(delta) + 1;
+                if (wrong !== correct) options.add(wrong);
+            }
+            let extra = correct + 10;
+            while (options.size < optionCount) {
+                options.add(extra);
+                extra += 1;
+            }
+
+            const optionArray = Array.from(options);
+            for (let i = optionArray.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [optionArray[i], optionArray[j]] = [optionArray[j], optionArray[i]];
+            }
+
+            currentQuestion = { text, correctAnswer: correct };
+            questionText.innerHTML = `<span class="q-num">#${questionNumber}</span>${text}`;
+
+            return optionArray;
+        }
+
+        // ---------- Размещение яблок ----------
+        function placeAnswerApples(optionValues) {
+            answerApples = [];
+            const occupied = new Set(snake.map(s => `${s.x},${s.y}`));
+
+            for (const val of optionValues) {
+                let placed = false;
+                let attempts = 0;
+                while (!placed && attempts < 2000) {
+                    const x = Math.floor(Math.random() * GRID_SIZE);
+                    const y = Math.floor(Math.random() * GRID_SIZE);
+                    const key = `${x},${y}`;
+                    if (!occupied.has(key)) {
+                        const head = snake[0];
+                        const dist = Math.abs(x - head.x) + Math.abs(y - head.y);
+                        if (dist < 2) { attempts++; continue; }
+                        occupied.add(key);
+                        answerApples.push({
+                            x, y,
+                            value: val,
+                            isCorrect: val === currentQuestion.correctAnswer
+                        });
+                        placed = true;
+                    }
+                    attempts++;
+                }
+                if (!placed) {
+                    for (let yy = 0; yy < GRID_SIZE && !placed; yy++) {
+                        for (let xx = 0; xx < GRID_SIZE && !placed; xx++) {
+                            const key = `${xx},${yy}`;
+                            if (!occupied.has(key)) {
+                                occupied.add(key);
+                                answerApples.push({
+                                    x: xx, y: yy, value: val,
+                                    isCorrect: val === currentQuestion.correctAnswer
+                                });
+                                placed = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---------- Жизни ----------
+        function updateLivesUI() {
+            const hearts = livesDisplay.querySelectorAll('.heart-svg');
+            hearts.forEach((h, i) => {
+                if (i < lives) {
+                    h.classList.remove('lost');
+                    h.setAttribute('fill', '#FF8B3D');
+                } else {
+                    h.classList.add('lost');
+                    h.setAttribute('fill', '#C9D6DF');
+                }
+            });
+        }
+
+        // ---------- Адаптация ----------
+        function resizeCanvas() {
+            const wrapperStyle = getComputedStyle(wrapper);
+            const padX = parseFloat(wrapperStyle.paddingLeft) + parseFloat(wrapperStyle.paddingRight);
+            const padY = parseFloat(wrapperStyle.paddingTop) + parseFloat(wrapperStyle.paddingBottom);
+
+            const availW = window.innerWidth - 16;
+            const availH = window.innerHeight - 16;
+
+            const topBarH = document.querySelector('.top-bar').offsetHeight || 0;
+            const questionH = document.querySelector('.question-bar').offsetHeight || 0;
+            const statusH = statusMessage.offsetHeight || 0;
+            const controlsH = document.querySelector('.controls').offsetHeight || 0;
+            const margins = 12 + 12 + 8 + 8;
+
+            let maxCanvasW = availW - padX;
+            let maxCanvasH = availH - padY - topBarH - questionH - statusH - controlsH - margins;
+
+            let size = Math.min(maxCanvasW, maxCanvasH);
+            size = Math.max(size, 200);
+
+            const cellPx = Math.floor(size / GRID_SIZE);
+            const finalCell = Math.max(cellPx, 10);
+            const finalSize = finalCell * GRID_SIZE;
+
+            canvas.style.width = finalSize + 'px';
+            canvas.style.height = finalSize + 'px';
+            canvas.width = finalSize;
+            canvas.height = finalSize;
+
+            drawCanvas();
+        }
+
+        function updateScoreUI() {
+            scoreDisplay.textContent = score;
+            if (score > highScore) {
+                highScore = score;
+                highScoreDisplay.textContent = highScore;
+                try { localStorage.setItem('snakeHighScore', highScore); } catch(e) {}
+            }
+        }
+
+        // ---------- Модальное окно ----------
+        function showResultModal() {
+            resultScore.textContent = score;
+            resultHighScore.textContent = highScore;
+            resultQuestion.textContent = questionNumber;
+            resultCorrect.textContent = correctAnswersCount;
+
+            // Запоминаем, куда вернуть фокус
+            lastFocusedElement = document.activeElement;
+
+            resultModal.classList.add('visible');
+            // Фокус на кнопку в модалке для доступности
+            setTimeout(() => modalRestartButton.focus(), 50);
+        }
+
+        function hideResultModal() {
+            resultModal.classList.remove('visible');
+            if (lastFocusedElement && lastFocusedElement.focus) {
+                lastFocusedElement.focus();
+            }
+        }
+
+        // ---------- Сброс / старт ----------
+        function resetGame() {
+            hideResultModal();
+
+            if (gameInterval) { clearInterval(gameInterval); gameInterval = null; }
+            snake = [
+                { x: 10, y: 10 },
+                { x: 9, y: 10 },
+                { x: 8, y: 10 }
+            ];
+            direction = 'right';
+            nextDirection = 'right';
+            score = 0;
+            lives = MAX_LIVES;
+            questionNumber = 0;
+            correctAnswersCount = 0;
+            gameActive = true;
+            statusMessage.textContent = '';
+            statusMessage.className = 'status';
+            updateScoreUI();
+            updateLivesUI();
+
+            questionNumber++;
+            const options = generateQuestion();
+            placeAnswerApples(options);
+
+            resizeCanvas();
+            drawCanvas();
+            canvas.focus();
+            gameInterval = setInterval(gameTick, TICK_INTERVAL_MS);
+        }
+
+        function loseLife() {
+            lives--;
+            updateLivesUI();
+            if (lives <= 0) {
+                gameActive = false;
+                statusMessage.textContent = '';
+                statusMessage.className = 'status';
+                if (gameInterval) { clearInterval(gameInterval); gameInterval = null; }
+                drawCanvas();
+                // Показать окно результатов
+                showResultModal();
+                return false;
+            }
+            return true;
+        }
+
+        function nextQuestion() {
+            questionNumber++;
+            const options = generateQuestion();
+            placeAnswerApples(options);
+            drawCanvas();
+        }
+
+        // ---------- Игровой тик ----------
+        function gameTick() {
+            if (!gameActive) return;
+            if (nextDirection === 'up' && direction !== 'down') direction = nextDirection;
+            else if (nextDirection === 'down' && direction !== 'up') direction = nextDirection;
+            else if (nextDirection === 'left' && direction !== 'right') direction = nextDirection;
+            else if (nextDirection === 'right' && direction !== 'left') direction = nextDirection;
+
+            const head = snake[0];
+            let newHead = { x: head.x, y: head.y };
+            switch (direction) {
+                case 'right': newHead.x += 1; break;
+                case 'left':  newHead.x -= 1; break;
+                case 'up':    newHead.y -= 1; break;
+                case 'down':  newHead.y += 1; break;
+            }
+
+            if (newHead.x < 0) newHead.x = GRID_SIZE - 1;
+            if (newHead.x >= GRID_SIZE) newHead.x = 0;
+            if (newHead.y < 0) newHead.y = GRID_SIZE - 1;
+            if (newHead.y >= GRID_SIZE) newHead.y = 0;
+
+            const bodyToCheck = snake.slice(0, -1);
+            if (bodyToCheck.some(seg => seg.x === newHead.x && seg.y === newHead.y)) {
+                if (!loseLife()) { drawCanvas(); return; }
+                snake = [
+                    { x: 10, y: 10 },
+                    { x: 9, y: 10 },
+                    { x: 8, y: 10 }
+                ];
+                direction = 'right';
+                nextDirection = 'right';
+                statusMessage.textContent = `Столкновение с собой. Осталось жизней: ${lives}.`;
+                statusMessage.className = 'status error';
+                drawCanvas();
+                return;
+            }
+
+            snake = [newHead, ...snake];
+
+            const eatenIdx = answerApples.findIndex(a => a.x === newHead.x && a.y === newHead.y);
+            if (eatenIdx !== -1) {
+                const eaten = answerApples[eatenIdx];
+                answerApples = [];
+
+                if (eaten.isCorrect) {
+                    score++;
+                    correctAnswersCount++;
+                    updateScoreUI();
+                    statusMessage.textContent = 'Верно! +1 очко.';
+                    statusMessage.className = 'status success';
+                    nextQuestion();
+                } else {
+                    snake.pop();
+                    if (!loseLife()) { drawCanvas(); return; }
+                    statusMessage.textContent = `Неверно. Правильный ответ: ${currentQuestion.correctAnswer}. Осталось жизней: ${lives}.`;
+                    statusMessage.className = 'status error';
+                    nextQuestion();
+                }
+                return;
+            } else {
+                snake.pop();
+            }
+
+            drawCanvas();
+        }
+
+        // ---------- Отрисовка ----------
+        function drawCanvas() {
+            const cw = canvas.width;
+            const ch = canvas.height;
+            const cell = cw / GRID_SIZE;
+
+            ctx.clearRect(0, 0, cw, ch);
+
+            ctx.fillStyle = '#F5FCFF';
+            ctx.fillRect(0, 0, cw, ch);
+            ctx.strokeStyle = '#DDF6FF';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= GRID_SIZE; i++) {
+                ctx.beginPath();
+                ctx.moveTo(i * cell, 0);
+                ctx.lineTo(i * cell, ch);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(0, i * cell);
+                ctx.lineTo(cw, i * cell);
+                ctx.stroke();
+            }
+
+            for (const apple of answerApples) {
+                const fx = apple.x * cell;
+                const fy = apple.y * cell;
+                const r = cell / 2 - Math.max(1, cell * 0.1);
+
+                ctx.shadowColor = 'rgba(0,138,251,0.18)';
+                ctx.shadowBlur = Math.min(10, cell * 0.4);
+                ctx.shadowOffsetY = 2;
+                ctx.fillStyle = '#FFFFFF';
+                ctx.beginPath();
+                ctx.arc(fx + cell/2, fy + cell/2, r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                ctx.shadowOffsetY = 0;
+                ctx.strokeStyle = '#008AFB';
+                ctx.lineWidth = Math.max(1.5, cell * 0.06);
+                ctx.beginPath();
+                ctx.arc(fx + cell/2, fy + cell/2, r, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.fillStyle = '#434343';
+                ctx.font = `800 ${Math.max(8, cell * 0.5)}px "Nunito", Arial, sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(String(apple.value), fx + cell/2, fy + cell/2 + cell * 0.02);
+            }
+
+            for (let i = 0; i < snake.length; i++) {
+                const seg = snake[i];
+                const sx = seg.x * cell;
+                const sy = seg.y * cell;
+                const radius = cell / 2 - (i === 0 ? Math.max(1, cell*0.06) : Math.max(1, cell*0.12));
+
+                if (i === 0) {
+                    ctx.fillStyle = '#008AFB';
+                    ctx.shadowColor = 'rgba(0,138,251,0.45)';
+                    ctx.shadowBlur = Math.min(14, cell * 0.5);
+                } else {
+                    const t = i / Math.max(1, snake.length - 1);
+                    const rC = Math.round(25 + (0 - 25) * t);
+                    const gC = Math.round(203 + (138 - 203) * t);
+                    const bC = Math.round(213 + (251 - 213) * t);
+                    ctx.fillStyle = `rgb(${rC}, ${gC}, ${bC})`;
+                    ctx.shadowColor = 'rgba(25,203,213,0.25)';
+                    ctx.shadowBlur = Math.min(8, cell * 0.3);
+                }
+                ctx.beginPath();
+                ctx.arc(sx + cell/2, sy + cell/2, radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (i === 0) {
+                    ctx.shadowBlur = 0;
+                    const eyeR = Math.max(1.5, cell * 0.11);
+                    const pupilR = Math.max(0.8, cell * 0.055);
+                    const eyeOffX1 = cell * 0.3;
+                    const eyeOffX2 = cell * 0.7;
+                    const eyeOffY = cell * 0.3;
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.beginPath();
+                    ctx.arc(sx + eyeOffX1, sy + eyeOffY, eyeR, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(sx + eyeOffX2, sy + eyeOffY, eyeR, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#434343';
+                    ctx.beginPath();
+                    ctx.arc(sx + eyeOffX1 - cell*0.04, sy + eyeOffY - cell*0.04, pupilR, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(sx + eyeOffX2 - cell*0.04, sy + eyeOffY - cell*0.04, pupilR, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            ctx.shadowBlur = 0;
+        }
+
+        // ---------- Управление ----------
+        function changeDirection(newDir) {
+            if (!gameActive) return;
+            if ((direction === 'up' && newDir === 'down') ||
+                (direction === 'down' && newDir === 'up') ||
+                (direction === 'left' && newDir === 'right') ||
+                (direction === 'right' && newDir === 'left')) return;
+            nextDirection = newDir;
+        }
+
+        function handleKeyDown(e) {
+            const code = e.code;
+
+            // Если модалка открыта — обрабатываем только Enter/Space для перезапуска
+            if (resultModal.classList.contains('visible')) {
+                if (code === 'Enter' || code === 'Space') {
+                    e.preventDefault();
+                    resetGame();
+                }
+                return;
+            }
+
+            if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(code)) {
+                e.preventDefault();
+            }
+            if (!gameActive) {
+                if (code === 'Space' || code === 'Enter') { e.preventDefault(); resetGame(); }
+                return;
+            }
+            if (code === 'ArrowUp' || code === 'KeyW')    { changeDirection('up'); return; }
+            if (code === 'ArrowDown' || code === 'KeyS')  { changeDirection('down'); return; }
+            if (code === 'ArrowLeft' || code === 'KeyA')  { changeDirection('left'); return; }
+            if (code === 'ArrowRight' || code === 'KeyD') { changeDirection('right'); return; }
+        }
+
+        // ---------- Слушатели ----------
+        restartButton.addEventListener('click', resetGame);
+        modalRestartButton.addEventListener('click', resetGame);
+        document.addEventListener('keydown', handleKeyDown);
+        canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        // Клик по фону модалки не закрывает её (по требованию — не пропадает, пока не нажмёшь кнопку)
+        // (никакого обработчика на overlay нет)
+
+        let resizeTimeout = null;
+        window.addEventListener('resize', () => {
+            if (resizeTimeout) clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(() => {
+                resizeCanvas();
+                if (!gameActive) drawCanvas();
+            }, 100);
+        });
+
+        window.addEventListener('load', () => {
+            resizeCanvas();
+            resetGame();
+        });
+
+        if (document.readyState === 'complete') {
+            resizeCanvas();
+            resetGame();
+        }
+    })();
+</script>
+</body>
+</html>
